@@ -109,10 +109,4 @@ Las contribuciones son bienvenidas. Por favor, siga estos pasos:
 4. Pushee a la rama (`git push origin feature/AmazingFeature`)
 5. Abra un Pull Request
 
-## Licencia
-Distribuido bajo la Licencia MIT. Vea `LICENSE` para más información.
-
-## Contacto
-Valentina Burbano - valentina.burbano@example.com
-
 Link del proyecto: https://github.com/BurbanoValentina/Landing_HerramientaSeguridadBancaria
