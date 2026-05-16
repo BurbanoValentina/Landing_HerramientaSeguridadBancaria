@@ -1,0 +1,827 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>BankGuard — Detección de datos sensibles en código</title>
+<link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@300;400;500;600;700&family=DM+Serif+Display:ital@0;1&display=swap" rel="stylesheet">
+<style>
+*, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+:root {
+  --bg:      #070c10;
+  --surface: #0d1520;
+  --s2:      #111e2e;
+  --s3:      #162438;
+  --border:  rgba(0,255,210,0.07);
+  --b2:      rgba(0,255,210,0.14);
+  --b3:      rgba(0,255,210,0.25);
+  --text:    #e6f0f8;
+  --muted:   #6b849e;
+  --dim:     #3d5168;
+  --cyan:    #00ffd2;
+  --cyan2:   #00c9a7;
+  --red:     #ff3d6e;
+  --rose:    #ff6b8e;
+  --gold:    #ffc947;
+  --violet:  #a78bfa;
+  --sans:    'Space Grotesk', system-ui, sans-serif;
+  --serif:   'DM Serif Display', Georgia, serif;
+}
+
+html { scroll-behavior: smooth; }
+body { background: var(--bg); color: var(--text); font-family: var(--sans); font-size: 16px; line-height: 1.6; overflow-x: hidden; }
+
+/* ══ NAV ══ */
+nav {
+  display: flex; align-items: center; justify-content: space-between;
+  padding: 1rem 3rem;
+  border-bottom: 1px solid var(--border);
+  position: sticky; top: 0;
+  background: rgba(7,12,16,0.92);
+  backdrop-filter: blur(20px);
+  z-index: 200;
+}
+.logo { display: flex; align-items: center; gap: 10px; text-decoration: none; }
+.logo-icon {
+  width: 38px; height: 38px; border-radius: 10px;
+  background: linear-gradient(135deg, #00ffd2 0%, #00a37a 100%);
+  display: flex; align-items: center; justify-content: center;
+  box-shadow: 0 0 20px rgba(0,255,210,0.25);
+}
+.logo-text { font-size: 1.1rem; font-weight: 700; color: var(--text); letter-spacing: -0.02em; }
+.logo-text span { color: var(--cyan); }
+.nav-links { display: flex; align-items: center; gap: 2rem; list-style: none; }
+.nav-links a { color: var(--muted); text-decoration: none; font-size: 0.875rem; font-weight: 500; transition: color 0.2s; }
+.nav-links a:hover { color: var(--cyan); }
+.btn-nav {
+  background: var(--cyan); color: #070c10;
+  border: none; padding: 0.55rem 1.35rem;
+  border-radius: 8px; font-family: var(--sans); font-size: 0.875rem; font-weight: 700;
+  cursor: pointer; transition: opacity 0.2s, box-shadow 0.2s;
+  box-shadow: 0 0 16px rgba(0,255,210,0.2);
+}
+.btn-nav:hover { opacity: 0.88; box-shadow: 0 0 28px rgba(0,255,210,0.38); }
+
+/* ══ HERO ══ */
+.hero-outer { position: relative; overflow: hidden; }
+.hero-grid-bg {
+  position: absolute; inset: 0;
+  background-image:
+    linear-gradient(rgba(0,255,210,0.04) 1px, transparent 1px),
+    linear-gradient(90deg, rgba(0,255,210,0.04) 1px, transparent 1px);
+  background-size: 60px 60px;
+  mask-image: radial-gradient(ellipse 80% 60% at 50% 0%, black 40%, transparent 100%);
+  pointer-events: none;
+}
+.hero-glow-l {
+  position: absolute; top: -100px; left: -150px; width: 500px; height: 500px; border-radius: 50%;
+  background: radial-gradient(circle, rgba(0,255,210,0.06) 0%, transparent 65%); pointer-events: none;
+}
+.hero-glow-r {
+  position: absolute; top: 0; right: -100px; width: 600px; height: 600px; border-radius: 50%;
+  background: radial-gradient(circle, rgba(255,61,110,0.06) 0%, transparent 65%); pointer-events: none;
+}
+.hero {
+  max-width: 1200px; margin: 0 auto;
+  padding: 7rem 3rem 5rem;
+  display: grid; grid-template-columns: 1fr 1fr;
+  gap: 4rem; align-items: center; position: relative;
+}
+.hero-pill {
+  display: inline-flex; align-items: center; gap: 8px;
+  background: rgba(0,255,210,0.07); border: 1px solid var(--b2);
+  color: var(--cyan); font-size: 0.78rem; font-weight: 600;
+  padding: 5px 16px; border-radius: 100px; letter-spacing: 0.05em;
+  margin-bottom: 2rem; text-transform: uppercase;
+}
+.pill-dot { width: 6px; height: 6px; border-radius: 50%; background: var(--cyan); animation: blink 2s ease infinite; }
+@keyframes blink { 0%,100%{opacity:1;box-shadow:0 0 6px var(--cyan)} 50%{opacity:0.4;box-shadow:none} }
+h1 {
+  font-family: var(--serif); font-size: clamp(2.8rem, 5vw, 4.2rem);
+  font-weight: 400; line-height: 1.08; letter-spacing: -0.01em;
+  margin-bottom: 1.5rem; color: var(--text);
+}
+h1 em { font-style: italic; color: var(--cyan); }
+.hero-sub { color: var(--muted); font-size: 1.05rem; line-height: 1.8; max-width: 440px; margin-bottom: 2.5rem; }
+.hero-btns { display: flex; gap: 12px; flex-wrap: wrap; }
+.btn-primary {
+  background: var(--cyan); color: #070c10; border: none;
+  padding: 0.8rem 2rem; border-radius: 10px;
+  font-family: var(--sans); font-size: 0.95rem; font-weight: 700;
+  cursor: pointer; letter-spacing: -0.01em;
+  transition: opacity 0.2s, transform 0.15s, box-shadow 0.2s;
+  box-shadow: 0 0 24px rgba(0,255,210,0.25);
+}
+.btn-primary:hover { opacity: 0.88; transform: translateY(-2px); box-shadow: 0 0 40px rgba(0,255,210,0.38); }
+.btn-ghost {
+  background: transparent; color: var(--text); border: 1px solid var(--b2);
+  padding: 0.8rem 2rem; border-radius: 10px; font-family: var(--sans); font-size: 0.95rem; font-weight: 500;
+  cursor: pointer; transition: border-color 0.2s, background 0.2s;
+}
+.btn-ghost:hover { border-color: var(--b3); background: rgba(0,255,210,0.04); }
+.hero-trust { margin-top: 2.5rem; display: flex; align-items: center; gap: 1rem; flex-wrap: wrap; }
+.trust-label { font-size: 0.78rem; color: var(--dim); font-weight: 500; }
+.trust-chip { background: var(--surface); border: 1px solid var(--border); border-radius: 6px; padding: 4px 12px; font-size: 0.72rem; font-weight: 600; color: var(--muted); letter-spacing: 0.04em; }
+
+/* ══ HERO VISUAL ══ */
+.hero-visual { display: flex; align-items: center; justify-content: center; position: relative; }
+.hero-card-stack { position: relative; width: 420px; height: 460px; }
+.h-card {
+  position: absolute; background: var(--surface);
+  border: 1px solid var(--b2); border-radius: 16px; padding: 1.25rem 1.5rem;
+  box-shadow: 0 20px 60px rgba(0,0,0,0.5);
+}
+.h-card-main { width: 340px; top: 30px; left: 40px; z-index: 3; border-color: rgba(0,255,210,0.22); box-shadow: 0 0 40px rgba(0,255,210,0.07), 0 20px 60px rgba(0,0,0,0.5); }
+.h-card-back1 { width: 310px; top: 10px; left: 60px; z-index: 2; opacity: 0.5; transform: rotate(2deg); }
+.h-card-back2 { width: 290px; top: -5px; left: 75px; z-index: 1; opacity: 0.25; transform: rotate(4deg); }
+.hc-title { font-size: 0.68rem; font-weight: 700; color: var(--muted); letter-spacing: 0.1em; text-transform: uppercase; margin-bottom: 1rem; display: flex; align-items: center; gap: 6px; }
+.hc-title-dot { width: 6px; height: 6px; border-radius: 50%; background: var(--cyan); animation: blink 2s ease infinite; }
+.hc-metrics { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 8px; margin-bottom: 1rem; }
+.hc-metric { background: var(--bg); border: 1px solid var(--border); border-radius: 8px; padding: 10px; text-align: center; }
+.hc-num { font-size: 1.5rem; font-weight: 700; line-height: 1; margin-bottom: 3px; }
+.hc-lbl { font-size: 0.62rem; color: var(--muted); }
+.hc-alerts { display: flex; flex-direction: column; gap: 7px; }
+.hc-alert { background: var(--bg); border: 1px solid var(--border); border-left: 3px solid; border-radius: 8px; padding: 9px 11px; display: flex; align-items: center; gap: 10px; }
+.hc-alert-info { flex: 1; }
+.hc-alert-name { font-size: 0.78rem; font-weight: 600; color: var(--text); }
+.hc-alert-loc { font-size: 0.68rem; color: var(--muted); margin-top: 1px; }
+.hc-badge { font-size: 0.62rem; font-weight: 700; padding: 3px 8px; border-radius: 100px; white-space: nowrap; }
+.float-badge {
+  position: absolute; background: var(--s2); border: 1px solid var(--b2);
+  border-radius: 10px; padding: 8px 14px; font-size: 0.72rem; font-weight: 600;
+  color: var(--cyan); box-shadow: 0 8px 24px rgba(0,0,0,0.4);
+  display: flex; align-items: center; gap: 6px; z-index: 10; white-space: nowrap;
+}
+.fb1 { top: 8px; right: -8px; }
+.fb2 { bottom: 120px; right: -16px; color: var(--violet); border-color: rgba(167,139,250,0.25); }
+.fb3 { bottom: 60px; left: 2px; color: var(--gold); border-color: rgba(255,201,71,0.25); }
+
+/* ══ STATS ══ */
+.stats-band { background: var(--surface); border-top: 1px solid var(--border); border-bottom: 1px solid var(--border); padding: 3.5rem 3rem; }
+.stats-inner { max-width: 1200px; margin: 0 auto; display: grid; grid-template-columns: repeat(4,1fr); gap: 2rem; }
+.stat { text-align: center; }
+.stat-n { font-family: var(--serif); font-size: 3rem; line-height: 1; margin-bottom: 0.5rem; color: var(--text); }
+.stat-n em { font-style: normal; color: var(--cyan); }
+.stat-n .red { color: var(--red); }
+.stat-l { font-size: 0.82rem; color: var(--muted); line-height: 1.55; }
+
+/* ══ PROBLEM ══ */
+.problem-outer { background: var(--surface); border-top: 1px solid var(--border); border-bottom: 1px solid var(--border); padding: 5rem 3rem; }
+.problem-inner { max-width: 1200px; margin: 0 auto; display: grid; grid-template-columns: 5fr 7fr; gap: 5rem; align-items: start; }
+.prob-tag { font-size: 0.75rem; font-weight: 700; letter-spacing: 0.12em; text-transform: uppercase; color: var(--red); margin-bottom: 1rem; }
+.prob-h { font-family: var(--serif); font-size: 2.2rem; line-height: 1.15; color: var(--text); margin-bottom: 1.5rem; }
+.prob-h em { font-style: italic; color: var(--rose); }
+.prob-desc { font-size: 0.9rem; color: var(--muted); line-height: 1.75; }
+.prob-cards { display: grid; grid-template-columns: 1fr 1fr; gap: 1rem; }
+.prob-card { background: var(--bg); border: 1px solid var(--border); border-radius: 14px; padding: 1.5rem; transition: border-color 0.2s, transform 0.2s; }
+.prob-card:hover { border-color: var(--b2); transform: translateY(-2px); }
+.prob-card-icon { font-size: 1.6rem; margin-bottom: 0.85rem; display: block; }
+.prob-card-title { font-size: 0.9rem; font-weight: 600; color: var(--text); margin-bottom: 0.4rem; }
+.prob-card-desc { font-size: 0.8rem; color: var(--muted); line-height: 1.65; }
+
+/* ══ SECTIONS ══ */
+section { max-width: 1200px; margin: 0 auto; padding: 6rem 3rem; }
+.sec-tag { font-size: 0.75rem; font-weight: 700; letter-spacing: 0.12em; text-transform: uppercase; color: var(--cyan2); margin-bottom: 0.85rem; }
+h2 { font-family: var(--serif); font-size: clamp(2rem, 3.5vw, 2.9rem); font-weight: 400; line-height: 1.12; letter-spacing: -0.01em; color: var(--text); margin-bottom: 1rem; }
+h2 em { font-style: italic; color: var(--cyan); }
+.sec-sub { color: var(--muted); font-size: 1rem; line-height: 1.8; max-width: 520px; margin-bottom: 3.5rem; }
+.divider { border: none; border-top: 1px solid var(--border); max-width: 1200px; margin: 0 auto; }
+
+/* ══ ARCHITECTURE ══ */
+.arch-grid { display: grid; grid-template-columns: repeat(4,1fr); gap: 1px; background: var(--border); border: 1px solid var(--border); border-radius: 16px; overflow: hidden; }
+.arch-card { background: var(--surface); padding: 2rem 1.75rem; transition: background 0.25s; position: relative; overflow: hidden; }
+.arch-card::before { content: ''; position: absolute; top: 0; left: 0; right: 0; height: 2px; background: linear-gradient(90deg, var(--cyan), transparent); opacity: 0; transition: opacity 0.25s; }
+.arch-card:hover { background: var(--s2); }
+.arch-card:hover::before { opacity: 1; }
+.arch-ill { margin-bottom: 1.5rem; }
+.arch-path { font-size: 0.72rem; font-weight: 700; letter-spacing: 0.06em; color: var(--cyan2); margin-bottom: 0.5rem; }
+.arch-title { font-size: 1rem; font-weight: 600; color: var(--text); margin-bottom: 0.5rem; }
+.arch-desc { font-size: 0.82rem; color: var(--muted); line-height: 1.65; }
+
+/* ══ HOW IT WORKS ══ */
+.how-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 5rem; align-items: start; }
+.how-steps { display: flex; flex-direction: column; }
+.how-step { display: flex; gap: 1.25rem; padding: 1.75rem 0; border-bottom: 1px solid var(--border); }
+.how-step:last-child { border-bottom: none; }
+.how-step-num { font-size: 0.7rem; font-weight: 700; color: var(--cyan); min-width: 32px; line-height: 1; padding-top: 4px; letter-spacing: 0.05em; }
+.how-step-title { font-size: 1rem; font-weight: 600; color: var(--text); margin-bottom: 0.4rem; }
+.how-step-desc { font-size: 0.85rem; color: var(--muted); line-height: 1.7; }
+.how-visual { position: sticky; top: 100px; }
+.mock-window { background: var(--surface); border: 1px solid var(--b2); border-radius: 16px; overflow: hidden; box-shadow: 0 0 60px rgba(0,255,210,0.06), 0 30px 80px rgba(0,0,0,0.5); }
+.mock-bar { background: var(--s2); padding: 12px 18px; border-bottom: 1px solid var(--border); display: flex; align-items: center; gap: 7px; }
+.wd { width: 10px; height: 10px; border-radius: 50%; }
+.mock-url { margin-left: 8px; font-size: 0.7rem; color: var(--muted); background: var(--bg); padding: 4px 12px; border-radius: 6px; border: 1px solid var(--border); }
+.mock-body { padding: 1.5rem; }
+.mock-mini-stats { display: grid; grid-template-columns: repeat(3,1fr); gap: 8px; margin-bottom: 14px; }
+.mms { background: var(--bg); border: 1px solid var(--border); border-radius: 8px; padding: 10px; text-align: center; }
+.mms-n { font-size: 1.6rem; font-weight: 700; line-height: 1; }
+.mms-l { font-size: 0.62rem; color: var(--muted); margin-top: 3px; }
+.mock-alerts { display: flex; flex-direction: column; gap: 8px; margin-bottom: 12px; }
+.ma { background: var(--bg); border: 1px solid var(--border); border-left: 3px solid; border-radius: 8px; padding: 10px 12px; display: flex; align-items: center; gap: 10px; }
+.ma-icon { font-size: 1rem; flex-shrink: 0; }
+.ma-body { flex: 1; }
+.ma-name { font-size: 0.78rem; font-weight: 600; color: var(--text); }
+.ma-loc { font-size: 0.67rem; color: var(--muted); margin-top: 1px; }
+.ma-chip { font-size: 0.62rem; font-weight: 700; padding: 3px 8px; border-radius: 100px; white-space: nowrap; }
+.mock-scan { background: var(--bg); border: 1px solid var(--border); border-radius: 8px; padding: 11px 14px; display: flex; align-items: center; gap: 9px; }
+.scan-dot { width: 7px; height: 7px; border-radius: 50%; background: #00e676; animation: blink 2s ease infinite; flex-shrink: 0; }
+.scan-txt { font-size: 0.75rem; color: var(--muted); }
+.scan-txt strong { color: var(--text); }
+
+/* ══ DETECTION ══ */
+.detect-grid { display: grid; grid-template-columns: repeat(3,1fr); gap: 1.5rem; }
+.detect-card { background: var(--surface); border: 1px solid var(--border); border-radius: 16px; padding: 2rem; position: relative; overflow: hidden; transition: border-color 0.2s, transform 0.2s; }
+.detect-card:hover { border-color: var(--b2); transform: translateY(-3px); }
+.detect-card-glow { position: absolute; top: -40px; right: -40px; width: 120px; height: 120px; border-radius: 50%; pointer-events: none; opacity: 0.5; }
+.detect-icon-wrap { width: 52px; height: 52px; border-radius: 14px; display: flex; align-items: center; justify-content: center; font-size: 1.4rem; margin-bottom: 1.25rem; }
+.detect-category { font-size: 0.7rem; font-weight: 700; letter-spacing: 0.1em; text-transform: uppercase; margin-bottom: 0.4rem; }
+.detect-title { font-size: 1rem; font-weight: 600; color: var(--text); margin-bottom: 0.5rem; }
+.detect-desc { font-size: 0.82rem; color: var(--muted); line-height: 1.65; margin-bottom: 1rem; }
+.detect-examples { display: flex; flex-wrap: wrap; gap: 5px; }
+.det-ex { font-size: 0.67rem; font-weight: 600; padding: 3px 9px; border-radius: 100px; border: 1px solid; background: rgba(0,0,0,0.3); }
+
+/* ══ PRINCIPLES ══ */
+.principles { display: grid; grid-template-columns: repeat(2,1fr); gap: 1.5rem; }
+.principle-card { background: var(--surface); border: 1px solid var(--border); border-radius: 16px; padding: 2rem; display: flex; gap: 1.25rem; transition: border-color 0.2s; }
+.principle-card:hover { border-color: var(--b2); }
+.principle-num { font-family: var(--serif); font-size: 2.5rem; line-height: 1; color: var(--cyan); opacity: 0.35; flex-shrink: 0; font-style: italic; }
+.principle-title { font-size: 1rem; font-weight: 600; color: var(--text); margin-bottom: 0.4rem; }
+.principle-desc { font-size: 0.85rem; color: var(--muted); line-height: 1.7; }
+
+/* ══ COMPLIANCE ══ */
+.comp-grid { display: grid; grid-template-columns: repeat(2,1fr); gap: 1.5rem; }
+.comp-card { background: var(--surface); border: 1px solid var(--border); border-radius: 16px; padding: 1.75rem; display: flex; gap: 1.25rem; align-items: flex-start; transition: border-color 0.2s; }
+.comp-card:hover { border-color: var(--b2); }
+.comp-icon { width: 52px; height: 52px; border-radius: 14px; flex-shrink: 0; display: flex; align-items: center; justify-content: center; font-size: 1.4rem; }
+.comp-title { font-size: 1rem; font-weight: 600; color: var(--text); margin-bottom: 0.4rem; }
+.comp-desc { font-size: 0.84rem; color: var(--muted); line-height: 1.7; }
+
+/* ══ STACK ══ */
+.stack-band { background: var(--surface); border-top: 1px solid var(--border); border-bottom: 1px solid var(--border); padding: 3rem; }
+.stack-inner { max-width: 1200px; margin: 0 auto; }
+.stack-label { font-size: 0.75rem; font-weight: 700; letter-spacing: 0.12em; text-transform: uppercase; color: var(--dim); margin-bottom: 2rem; text-align: center; }
+.stack-icons { display: flex; justify-content: center; align-items: center; gap: 1.25rem; flex-wrap: wrap; }
+.stack-pill { background: var(--s2); border: 1px solid var(--b2); border-radius: 10px; padding: 10px 18px; font-size: 0.82rem; font-weight: 600; color: var(--text); display: flex; align-items: center; gap: 8px; opacity: 0.65; transition: opacity 0.2s; cursor: default; }
+.stack-pill:hover { opacity: 1; }
+.sp-dot { width: 8px; height: 8px; border-radius: 50%; }
+
+/* ══ CTA ══ */
+.cta-outer { padding: 0 3rem 6rem; }
+.cta-card { max-width: 1200px; margin: 0 auto; background: var(--surface); border: 1px solid var(--b2); border-radius: 24px; padding: 6rem 4rem; text-align: center; position: relative; overflow: hidden; }
+.cta-glow-l { position: absolute; top: 50%; left: -100px; transform: translateY(-50%); width: 400px; height: 400px; border-radius: 50%; background: radial-gradient(circle, rgba(0,255,210,0.07) 0%, transparent 65%); pointer-events: none; }
+.cta-glow-r { position: absolute; top: 50%; right: -100px; transform: translateY(-50%); width: 400px; height: 400px; border-radius: 50%; background: radial-gradient(circle, rgba(255,61,110,0.07) 0%, transparent 65%); pointer-events: none; }
+.cta-pill { display: inline-flex; align-items: center; gap: 8px; background: rgba(0,255,210,0.07); border: 1px solid var(--b2); color: var(--cyan); font-size: 0.78rem; font-weight: 600; padding: 5px 16px; border-radius: 100px; letter-spacing: 0.05em; margin-bottom: 2rem; }
+.cta-card h2 { font-size: clamp(2rem,4vw,3.2rem); margin-bottom: 1rem; position: relative; }
+.cta-card p { color: var(--muted); max-width: 440px; margin: 0 auto 2.5rem; font-size: 1rem; line-height: 1.8; position: relative; }
+.cta-btns { display: flex; gap: 12px; justify-content: center; position: relative; }
+
+/* ══ FOOTER ══ */
+footer { border-top: 1px solid var(--border); padding: 2rem 3rem; display: flex; align-items: center; justify-content: space-between; max-width: 1200px; margin: 0 auto; font-size: 0.82rem; color: var(--dim); }
+.footer-logo { display: flex; align-items: center; gap: 8px; color: var(--muted); font-weight: 500; }
+</style>
+</head>
+<body>
+
+<!-- NAV -->
+<nav>
+  <a class="logo" href="#">
+    <div class="logo-icon">
+      <svg width="20" height="22" viewBox="0 0 20 22" fill="none">
+        <path d="M10 1L2 4.5V10c0 5.25 3.4 10.15 8 11.6C14.6 20.15 18 15.25 18 10V4.5L10 1z" fill="#070c10" fill-opacity="0.9"/>
+        <path d="M7 11l2.5 2.5L13 8" stroke="#070c10" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/>
+      </svg>
+    </div>
+    <span class="logo-text">Bank<span>Guard</span></span>
+  </a>
+  <ul class="nav-links">
+    <li><a href="#problema">El problema</a></li>
+    <li><a href="#como-funciona">Cómo funciona</a></li>
+    <li><a href="#deteccion">Detección</a></li>
+    <li><a href="#cumplimiento">Cumplimiento</a></li>
+  </ul>
+  <a href="https://github.com/BurbanoValentina/HerramientaSeguridadBancaria.git" target="_blank" rel="noopener" style="text-decoration:none"><button class="btn-nav">Solicitar demo →</button></a>
+</nav>
+
+<!-- HERO -->
+<div class="hero-outer">
+  <div class="hero-grid-bg"></div>
+  <div class="hero-glow-l"></div>
+  <div class="hero-glow-r"></div>
+  <div class="hero">
+    <div>
+      <div class="hero-pill"><span class="pill-dot"></span> Motor MCP · API Seguridad · Dashboard Operacional</div>
+      <h1>Tu código no debería<br>ser una <em>puerta abierta</em><br>a datos de clientes.</h1>
+      <p class="hero-sub">BankGuard detecta automáticamente credenciales, números de tarjeta, datos personales y cualquier información sensible que quede expuesta en el código de tu banco — antes de que un atacante lo haga primero.</p>
+      <div class="hero-btns">
+        <button class="btn-primary" onclick="document.getElementById('como-funciona').scrollIntoView({behavior:'smooth'})">Ver cómo funciona →</button>
+        <button class="btn-ghost" onclick="document.getElementById('deteccion').scrollIntoView({behavior:'smooth'})">Qué detecta</button>
+      </div>
+      <div class="hero-trust">
+        <span class="trust-label">Diseñado para</span>
+        <span class="trust-chip">Banca digital</span>
+        <span class="trust-chip">Fintech</span>
+        <span class="trust-chip">Seguros</span>
+        <span class="trust-chip">Equipos DevSec</span>
+      </div>
+    </div>
+
+    <!-- HERO VISUAL -->
+    <div class="hero-visual">
+      <div class="hero-card-stack">
+        <div class="h-card h-card-back2"></div>
+        <div class="h-card h-card-back1"></div>
+        <div class="h-card h-card-main">
+          <div class="hc-title"><span class="hc-title-dot"></span> Centro de alertas · BankGuard</div>
+          <div class="hc-metrics">
+            <div class="hc-metric"><div class="hc-num" style="color:var(--red)">3</div><div class="hc-lbl">Críticos</div></div>
+            <div class="hc-metric"><div class="hc-num" style="color:var(--gold)">97%</div><div class="hc-lbl">Riesgo</div></div>
+            <div class="hc-metric"><div class="hc-num" style="color:var(--cyan)">5</div><div class="hc-lbl">Categorías</div></div>
+          </div>
+          <div class="hc-alerts">
+            <div class="hc-alert" style="border-left-color:var(--red)">
+              <span style="font-size:1rem">💳</span>
+              <div class="hc-alert-info"><div class="hc-alert-name">Tarjeta PAN expuesto</div><div class="hc-alert-loc">payments/processor.py · línea 47</div></div>
+              <div class="hc-badge" style="background:rgba(255,61,110,0.15);color:var(--rose)">CRÍTICO</div>
+            </div>
+            <div class="hc-alert" style="border-left-color:var(--violet)">
+              <span style="font-size:1rem">🪪</span>
+              <div class="hc-alert-info"><div class="hc-alert-name">Número de cédula (PII)</div><div class="hc-alert-loc">users/kyc_handler.py · línea 203</div></div>
+              <div class="hc-badge" style="background:rgba(167,139,250,0.15);color:var(--violet)">REVISIÓN</div>
+            </div>
+            <div class="hc-alert" style="border-left-color:var(--cyan)">
+              <span style="font-size:1rem">🔐</span>
+              <div class="hc-alert-info"><div class="hc-alert-name">API key en config</div><div class="hc-alert-loc">config/db.py · línea 12</div></div>
+              <div class="hc-badge" style="background:rgba(0,255,210,0.12);color:var(--cyan)">RESUELTO</div>
+            </div>
+          </div>
+        </div>
+        <div class="float-badge fb1"><svg width="12" height="14" viewBox="0 0 20 22" fill="none"><path d="M10 1L2 4.5V10c0 5.25 3.4 10.15 8 11.6C14.6 20.15 18 15.25 18 10V4.5L10 1z" fill="var(--cyan)" opacity="0.7"/></svg>Enmascarado · sin datos reales</div>
+        <div class="float-badge fb2">📋 Audit log append-only</div>
+        <div class="float-badge fb3">⚡ Detección en tiempo real</div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- STATS -->
+<div class="stats-band">
+  <div class="stats-inner">
+    <div class="stat">
+      <div class="stat-n">$<em>4.8</em>M</div>
+      <div class="stat-l">Costo promedio de una filtración de datos en el sector financiero (IBM, 2024)</div>
+    </div>
+    <div class="stat">
+      <div class="stat-n"><em>277</em></div>
+      <div class="stat-l">Días que tarda detectar una brecha sin herramientas automáticas de monitoreo</div>
+    </div>
+    <div class="stat">
+      <div class="stat-n"><em>83</em>%</div>
+      <div class="stat-l">De organizaciones financieras tuvo al menos un incidente de datos en 2 años</div>
+    </div>
+    <div class="stat">
+      <div class="stat-n"><span class="red">0</span></div>
+      <div class="stat-l">Datos sensibles reales almacenados. BankGuard solo guarda snippets enmascarados.</div>
+    </div>
+  </div>
+</div>
+
+<!-- PROBLEM -->
+<div class="problem-outer" id="problema">
+  <div class="problem-inner">
+    <div>
+      <div class="prob-tag">El problema real</div>
+      <div class="prob-h">Un dato mal ubicado puede costarle <em>todo</em> a tu banco.</div>
+      <p class="prob-desc">Cada día, desarrolladores de equipos bancarios cometen un error humano perfectamente comprensible: dejan una credencial, un número de cuenta o un dato de cliente escondido en el código. Sin las herramientas correctas, ese error pasa desapercibido — hasta que no lo hace.</p>
+    </div>
+    <div class="prob-cards">
+      <div class="prob-card">
+        <span class="prob-card-icon">😰</span>
+        <div class="prob-card-title">Clientes que dejan de confiar</div>
+        <div class="prob-card-desc">Cuando datos personales o financieros quedan expuestos, la relación con el cliente se rompe. Reconstruir esa confianza toma años — si es que se logra.</div>
+      </div>
+      <div class="prob-card">
+        <span class="prob-card-icon">⚖️</span>
+        <div class="prob-card-title">Sanciones regulatorias</div>
+        <div class="prob-card-desc">La SFC, PCI-DSS, Habeas Data y otras normas imponen multas severas cuando los controles de seguridad fallan. La ignorancia no es una defensa válida.</div>
+      </div>
+      <div class="prob-card">
+        <span class="prob-card-icon">🧑‍💻</span>
+        <div class="prob-card-title">Error humano inevitable</div>
+        <div class="prob-card-desc">Un desarrollador puede exponer una credencial sin darse cuenta. No es negligencia — es que las revisiones manuales de código simplemente no son suficientes.</div>
+      </div>
+      <div class="prob-card">
+        <span class="prob-card-icon">🕵️</span>
+        <div class="prob-card-title">Difícil de detectar a tiempo</div>
+        <div class="prob-card-desc">Un dato sensible en el código puede vivir semanas o meses antes de ser encontrado — normalmente primero por un atacante que por tu equipo de seguridad.</div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- ARCHITECTURE -->
+<section>
+  <div class="sec-tag">Plataforma</div>
+  <h2>Cuatro componentes.<br>Una sola <em>cobertura</em>.</h2>
+  <p class="sec-sub">BankGuard está construido como una plataforma modular que cubre el ciclo completo — desde la detección hasta la auditoría — sin depender de servicios externos ni nube de terceros.</p>
+  <div class="arch-grid">
+    <div class="arch-card">
+      <div class="arch-ill">
+        <svg width="48" height="48" viewBox="0 0 48 48" fill="none">
+          <rect width="48" height="48" rx="12" fill="rgba(0,255,210,0.07)"/>
+          <circle cx="24" cy="24" r="10" fill="none" stroke="var(--cyan)" stroke-width="1.5" stroke-dasharray="3 2"/>
+          <circle cx="24" cy="24" r="4.5" fill="rgba(0,255,210,0.2)"/>
+          <path d="M24 19v-4M24 33v-4M19 24h-4M33 24h-4" stroke="var(--cyan)" stroke-width="1.2" stroke-linecap="round"/>
+        </svg>
+      </div>
+      <div class="arch-path">mcp-server/</div>
+      <div class="arch-title">Motor MCP</div>
+      <div class="arch-desc">Detección inteligente de datos sensibles. Análisis estático integrado nativamente con Cursor IDE para flujos de desarrollo modernos.</div>
+    </div>
+    <div class="arch-card">
+      <div class="arch-ill">
+        <svg width="48" height="48" viewBox="0 0 48 48" fill="none">
+          <rect width="48" height="48" rx="12" fill="rgba(255,61,110,0.07)"/>
+          <rect x="14" y="20" width="20" height="14" rx="3" fill="none" stroke="var(--rose)" stroke-width="1.5"/>
+          <path d="M18 20v-4a6 6 0 0112 0v4" stroke="var(--rose)" stroke-width="1.5" stroke-linecap="round"/>
+          <path d="M20 28h8M21 31h5" stroke="var(--rose)" stroke-width="1.2" stroke-linecap="round"/>
+        </svg>
+      </div>
+      <div class="arch-path">api/</div>
+      <div class="arch-title">Backend API</div>
+      <div class="arch-desc">FastAPI + SQLAlchemy async. Orquestación de hallazgos, gestión de audit logs y endpoints documentados. Alta performance sin bloqueos.</div>
+    </div>
+    <div class="arch-card">
+      <div class="arch-ill">
+        <svg width="48" height="48" viewBox="0 0 48 48" fill="none">
+          <rect width="48" height="48" rx="12" fill="rgba(167,139,250,0.07)"/>
+          <rect x="12" y="18" width="24" height="16" rx="3" fill="none" stroke="var(--violet)" stroke-width="1.5"/>
+          <path d="M18 34v3M30 34v3M15 37h18" stroke="var(--violet)" stroke-width="1.2" stroke-linecap="round"/>
+          <path d="M16 24h5M16 27.5h8M25 24h7" stroke="var(--violet)" stroke-width="1" stroke-linecap="round" opacity="0.6"/>
+        </svg>
+      </div>
+      <div class="arch-path">dashboard/</div>
+      <div class="arch-title">Dashboard</div>
+      <div class="arch-desc">React + Vite + TypeScript + Tailwind. KPIs en tiempo real, índice de riesgo global y distribución de hallazgos por categoría de un vistazo.</div>
+    </div>
+    <div class="arch-card">
+      <div class="arch-ill">
+        <svg width="48" height="48" viewBox="0 0 48 48" fill="none">
+          <rect width="48" height="48" rx="12" fill="rgba(255,201,71,0.07)"/>
+          <rect x="14" y="25" width="8" height="9" rx="2" fill="none" stroke="var(--gold)" stroke-width="1.5"/>
+          <rect x="26" y="20" width="8" height="14" rx="2" fill="none" stroke="var(--gold)" stroke-width="1.5"/>
+          <rect x="20" y="15" width="8" height="19" rx="2" fill="rgba(255,201,71,0.1)" stroke="var(--gold)" stroke-width="1.5"/>
+        </svg>
+      </div>
+      <div class="arch-path">infra/</div>
+      <div class="arch-title">Infraestructura</div>
+      <div class="arch-desc">Docker Compose + Keycloak + servicios base. Despliegue reproducible y seguro. Un solo comando para levantar todo el stack.</div>
+    </div>
+  </div>
+</section>
+
+<hr class="divider">
+
+<!-- HOW IT WORKS -->
+<section id="como-funciona">
+  <div class="sec-tag">Cómo funciona</div>
+  <h2>Simple para el equipo.<br><em>Implacable</em> con los riesgos.</h2>
+  <p class="sec-sub">BankGuard trabaja en segundo plano, vigilando repositorios continuamente sin interrumpir el flujo de desarrollo de tu equipo.</p>
+  <div class="how-grid">
+    <div class="how-steps">
+      <div class="how-step">
+        <div class="how-step-num">01</div>
+        <div>
+          <div class="how-step-title">Monitoreo continuo del código</div>
+          <div class="how-step-desc">El motor MCP analiza tus repositorios en tiempo real. Trabaja silenciosamente mientras tu equipo desarrolla, integrado directamente con el IDE — sin fricción para el desarrollador.</div>
+        </div>
+      </div>
+      <div class="how-step">
+        <div class="how-step-num">02</div>
+        <div>
+          <div class="how-step-title">Identificación y clasificación automática</div>
+          <div class="how-step-desc">Cuando detecta algo, lo clasifica: ¿número de tarjeta, credencial, dato de identidad, información médica? Cada hallazgo recibe un puntaje de riesgo de 0 a 100 para priorizar la respuesta.</div>
+        </div>
+      </div>
+      <div class="how-step">
+        <div class="how-step-num">03</div>
+        <div>
+          <div class="how-step-title">Alerta inmediata sin exponer el dato</div>
+          <div class="how-step-desc">El equipo de seguridad recibe una alerta con el contexto necesario para actuar — sin que el dato sensible real aparezca en la notificación. Solo snippets enmascarados.</div>
+        </div>
+      </div>
+      <div class="how-step">
+        <div class="how-step-num">04</div>
+        <div>
+          <div class="how-step-title">Remediación guiada en el dashboard</div>
+          <div class="how-step-desc">El dashboard muestra exactamente qué resolver y dónde. Cada acción del equipo queda registrada en el audit log con timestamp y usuario para trazabilidad completa.</div>
+        </div>
+      </div>
+      <div class="how-step">
+        <div class="how-step-num">05</div>
+        <div>
+          <div class="how-step-title">Registro permanente para reguladores</div>
+          <div class="how-step-desc">Toda la historia — detección, revisión, resolución — vive en audit logs append-only que nadie puede modificar. Lista para cualquier revisión de la SFC o auditor externo.</div>
+        </div>
+      </div>
+    </div>
+
+    <div class="how-visual">
+      <div class="mock-window">
+        <div class="mock-bar">
+          <div class="wd" style="background:#ff5f56"></div>
+          <div class="wd" style="background:#ffbd2e"></div>
+          <div class="wd" style="background:#27c93f"></div>
+          <div class="mock-url">bankguard · Panel de control</div>
+        </div>
+        <div class="mock-body">
+          <div class="mock-mini-stats">
+            <div class="mms"><div class="mms-n" style="color:var(--red)">3</div><div class="mms-l">Activos</div></div>
+            <div class="mms"><div class="mms-n" style="color:var(--gold)">97%</div><div class="mms-l">Riesgo medio</div></div>
+            <div class="mms"><div class="mms-n" style="color:var(--cyan)">3</div><div class="mms-l">Total DB</div></div>
+          </div>
+          <div style="font-size:0.67rem;font-weight:700;letter-spacing:0.08em;color:var(--dim);text-transform:uppercase;margin-bottom:8px">Hallazgos recientes</div>
+          <div class="mock-alerts">
+            <div class="ma" style="border-left-color:var(--red)">
+              <div class="ma-icon">💳</div>
+              <div class="ma-body"><div class="ma-name">payment_card · PAN expuesto</div><div class="ma-loc">payments/processor.py:47 · hace 3 min</div></div>
+              <div class="ma-chip" style="background:rgba(255,61,110,0.15);color:var(--rose)">CRITICAL</div>
+            </div>
+            <div class="ma" style="border-left-color:var(--violet)">
+              <div class="ma-icon">🪪</div>
+              <div class="ma-body"><div class="ma-name">pii · Número de documento</div><div class="ma-loc">users/kyc_handler.py:203 · hace 1h</div></div>
+              <div class="ma-chip" style="background:rgba(167,139,250,0.15);color:var(--violet)">HIGH</div>
+            </div>
+            <div class="ma" style="border-left-color:var(--cyan)">
+              <div class="ma-icon">🔐</div>
+              <div class="ma-body"><div class="ma-name">credentials · API key</div><div class="ma-loc">config/db.py:12 · resuelto</div></div>
+              <div class="ma-chip" style="background:rgba(0,255,210,0.12);color:var(--cyan)">RESUELTO</div>
+            </div>
+          </div>
+          <div style="background:var(--bg);border:1px solid var(--border);border-radius:8px;padding:12px;margin-bottom:10px">
+            <div style="font-size:0.64rem;font-weight:700;letter-spacing:0.08em;color:var(--dim);text-transform:uppercase;margin-bottom:9px">Por categoría</div>
+            <div style="display:flex;flex-direction:column;gap:7px">
+              <div style="display:flex;align-items:center;gap:8px;font-size:0.7rem"><span style="width:68px;color:var(--muted)">payment_card</span><div style="flex:1;height:4px;background:var(--s3);border-radius:2px"><div style="width:33%;height:100%;background:var(--red);border-radius:2px"></div></div><span style="color:var(--muted);font-size:0.65rem">1 (33%)</span></div>
+              <div style="display:flex;align-items:center;gap:8px;font-size:0.7rem"><span style="width:68px;color:var(--muted)">pii</span><div style="flex:1;height:4px;background:var(--s3);border-radius:2px"><div style="width:33%;height:100%;background:var(--cyan);border-radius:2px"></div></div><span style="color:var(--muted);font-size:0.65rem">1 (33%)</span></div>
+              <div style="display:flex;align-items:center;gap:8px;font-size:0.7rem"><span style="width:68px;color:var(--muted)">credentials</span><div style="flex:1;height:4px;background:var(--s3);border-radius:2px"><div style="width:33%;height:100%;background:var(--violet);border-radius:2px"></div></div><span style="color:var(--muted);font-size:0.65rem">1 (33%)</span></div>
+              <div style="display:flex;align-items:center;gap:8px;font-size:0.7rem"><span style="width:68px;color:var(--muted)">financial</span><div style="flex:1;height:4px;background:var(--s3);border-radius:2px"><div style="width:0%;height:100%;background:var(--gold);border-radius:2px"></div></div><span style="color:var(--muted);font-size:0.65rem">0 (0%)</span></div>
+              <div style="display:flex;align-items:center;gap:8px;font-size:0.7rem"><span style="width:68px;color:var(--muted)">health</span><div style="flex:1;height:4px;background:var(--s3);border-radius:2px"><div style="width:0%;height:100%;background:#34d4c2;border-radius:2px"></div></div><span style="color:var(--muted);font-size:0.65rem">0 (0%)</span></div>
+            </div>
+          </div>
+          <div class="mock-scan">
+            <div class="scan-dot"></div>
+            <span class="scan-txt">Escaneando <strong>4 repositorios</strong> activamente</span>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<hr class="divider">
+
+<!-- DETECTION -->
+<section id="deteccion">
+  <div class="sec-tag">Detección y clasificación</div>
+  <h2>Sabe exactamente<br>qué <em>buscar</em>.</h2>
+  <p class="sec-sub">BankGuard entiende el lenguaje de los datos financieros y de salud. Detecta lo que las herramientas genéricas no reconocen.</p>
+  <div class="detect-grid">
+    <div class="detect-card">
+      <div class="detect-card-glow" style="background:radial-gradient(circle,rgba(255,61,110,0.15),transparent)"></div>
+      <div class="detect-icon-wrap" style="background:rgba(255,61,110,0.1)">💳</div>
+      <div class="detect-category" style="color:var(--rose)">payment_card</div>
+      <div class="detect-title">Datos de tarjetas de pago</div>
+      <div class="detect-desc">Números PAN, CVV, fechas de expiración y cualquier dato en alcance PCI-DSS. Si está en el código — en un comentario, variable de prueba o log — BankGuard lo encuentra.</div>
+      <div class="detect-examples">
+        <span class="det-ex" style="color:var(--rose);border-color:rgba(255,61,110,0.3)">PAN</span>
+        <span class="det-ex" style="color:var(--rose);border-color:rgba(255,61,110,0.3)">CVV</span>
+        <span class="det-ex" style="color:var(--rose);border-color:rgba(255,61,110,0.3)">Expiración</span>
+        <span class="det-ex" style="color:var(--rose);border-color:rgba(255,61,110,0.3)">Track data</span>
+      </div>
+    </div>
+    <div class="detect-card">
+      <div class="detect-card-glow" style="background:radial-gradient(circle,rgba(0,255,210,0.1),transparent)"></div>
+      <div class="detect-icon-wrap" style="background:rgba(0,255,210,0.07)">🪪</div>
+      <div class="detect-category" style="color:var(--cyan2)">pii</div>
+      <div class="detect-title">Datos personales</div>
+      <div class="detect-desc">Cédulas, pasaportes, correos electrónicos, teléfonos y direcciones. Datos que identifican a una persona natural y están protegidos por Habeas Data y normativas similares.</div>
+      <div class="detect-examples">
+        <span class="det-ex" style="color:var(--cyan2);border-color:rgba(0,255,210,0.22)">Cédula</span>
+        <span class="det-ex" style="color:var(--cyan2);border-color:rgba(0,255,210,0.22)">Email</span>
+        <span class="det-ex" style="color:var(--cyan2);border-color:rgba(0,255,210,0.22)">Dirección</span>
+        <span class="det-ex" style="color:var(--cyan2);border-color:rgba(0,255,210,0.22)">Pasaporte</span>
+      </div>
+    </div>
+    <div class="detect-card">
+      <div class="detect-card-glow" style="background:radial-gradient(circle,rgba(255,201,71,0.1),transparent)"></div>
+      <div class="detect-icon-wrap" style="background:rgba(255,201,71,0.08)">💰</div>
+      <div class="detect-category" style="color:var(--gold)">financial</div>
+      <div class="detect-title">Información financiera</div>
+      <div class="detect-desc">Números de cuenta bancaria, IBAN, SWIFT y montos de transacciones. Datos que exponen la situación patrimonial de clientes o el funcionamiento interno del banco.</div>
+      <div class="detect-examples">
+        <span class="det-ex" style="color:var(--gold);border-color:rgba(255,201,71,0.28)">IBAN</span>
+        <span class="det-ex" style="color:var(--gold);border-color:rgba(255,201,71,0.28)">SWIFT</span>
+        <span class="det-ex" style="color:var(--gold);border-color:rgba(255,201,71,0.28)">Cuenta</span>
+        <span class="det-ex" style="color:var(--gold);border-color:rgba(255,201,71,0.28)">Transacciones</span>
+      </div>
+    </div>
+    <div class="detect-card">
+      <div class="detect-card-glow" style="background:radial-gradient(circle,rgba(167,139,250,0.12),transparent)"></div>
+      <div class="detect-icon-wrap" style="background:rgba(167,139,250,0.1)">🔑</div>
+      <div class="detect-category" style="color:var(--violet)">credentials</div>
+      <div class="detect-title">Credenciales y secretos</div>
+      <div class="detect-desc">Contraseñas en texto claro, tokens de API, llaves privadas y secretos de configuración que nunca deberían vivir en un repositorio — pero frecuentemente lo hacen.</div>
+      <div class="detect-examples">
+        <span class="det-ex" style="color:var(--violet);border-color:rgba(167,139,250,0.28)">Contraseñas</span>
+        <span class="det-ex" style="color:var(--violet);border-color:rgba(167,139,250,0.28)">API Keys</span>
+        <span class="det-ex" style="color:var(--violet);border-color:rgba(167,139,250,0.28)">Tokens</span>
+        <span class="det-ex" style="color:var(--violet);border-color:rgba(167,139,250,0.28)">SSH Keys</span>
+      </div>
+    </div>
+    <div class="detect-card">
+      <div class="detect-card-glow" style="background:radial-gradient(circle,rgba(52,212,194,0.09),transparent)"></div>
+      <div class="detect-icon-wrap" style="background:rgba(52,212,194,0.07)">🏥</div>
+      <div class="detect-category" style="color:#34d4c2">health</div>
+      <div class="detect-title">Datos de salud (PHI)</div>
+      <div class="detect-desc">Diagnósticos, historial médico y prescripciones. Relevante para bancos con productos de seguros de vida o salud integrados en su plataforma digital.</div>
+      <div class="detect-examples">
+        <span class="det-ex" style="color:#34d4c2;border-color:rgba(52,212,194,0.22)">Diagnóstico</span>
+        <span class="det-ex" style="color:#34d4c2;border-color:rgba(52,212,194,0.22)">Prescripción</span>
+        <span class="det-ex" style="color:#34d4c2;border-color:rgba(52,212,194,0.22)">PHI</span>
+      </div>
+    </div>
+    <!-- severity mini-card -->
+    <div class="detect-card" style="background:var(--s2)">
+      <div class="detect-icon-wrap" style="background:rgba(255,255,255,0.04)">📊</div>
+      <div class="detect-category" style="color:var(--dim)">Severidad</div>
+      <div class="detect-title">Cada hallazgo, priorizado</div>
+      <div class="detect-desc">Puntaje de 0 a 1, convertido en nivel accionable para que el equipo sepa qué resolver primero.</div>
+      <div style="display:flex;flex-direction:column;gap:9px;margin-top:1rem">
+        <div style="display:flex;align-items:center;gap:10px">
+          <div style="width:9px;height:9px;border-radius:50%;background:var(--red);box-shadow:0 0 8px rgba(255,61,110,0.5)"></div>
+          <span style="font-size:0.78rem;font-weight:700;color:var(--text);width:68px">CRITICAL</span>
+          <span style="font-size:0.75rem;color:var(--muted)">score ≥ 0.85</span>
+        </div>
+        <div style="display:flex;align-items:center;gap:10px">
+          <div style="width:9px;height:9px;border-radius:50%;background:var(--gold)"></div>
+          <span style="font-size:0.78rem;font-weight:700;color:var(--text);width:68px">HIGH</span>
+          <span style="font-size:0.75rem;color:var(--muted)">score ≥ 0.65</span>
+        </div>
+        <div style="display:flex;align-items:center;gap:10px">
+          <div style="width:9px;height:9px;border-radius:50%;background:var(--cyan)"></div>
+          <span style="font-size:0.78rem;font-weight:700;color:var(--text);width:68px">MEDIUM</span>
+          <span style="font-size:0.75rem;color:var(--muted)">score ≥ 0.40</span>
+        </div>
+        <div style="display:flex;align-items:center;gap:10px">
+          <div style="width:9px;height:9px;border-radius:50%;background:var(--muted)"></div>
+          <span style="font-size:0.78rem;font-weight:700;color:var(--text);width:68px">LOW</span>
+          <span style="font-size:0.75rem;color:var(--muted)">score &lt; 0.40</span>
+        </div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<hr class="divider">
+
+<!-- SECURITY PRINCIPLES -->
+<section>
+  <div class="sec-tag">Seguridad por diseño</div>
+  <h2>Principios que protegen<br>desde el <em>origen</em>.</h2>
+  <p class="sec-sub">BankGuard no solo detecta — está construido sobre principios de privacidad que lo hacen seguro por naturaleza, no por configuración extra.</p>
+  <div class="principles">
+    <div class="principle-card">
+      <div class="principle-num">01</div>
+      <div>
+        <div class="principle-title">Sin datos reales en logs ni en base de datos</div>
+        <div class="principle-desc">Ningún valor sensible real se almacena en ningún momento. Los hallazgos registran únicamente la evidencia de existencia — no el dato en sí. BankGuard no puede convertirse en una nueva fuente de filtración.</div>
+      </div>
+    </div>
+    <div class="principle-card">
+      <div class="principle-num">02</div>
+      <div>
+        <div class="principle-title">Solo snippets enmascarados</div>
+        <div class="principle-desc">Para preservar contexto de diagnóstico, BankGuard guarda fragmentos de código con los valores sustituidos por marcadores. El equipo puede entender el problema sin ver el dato confidencial.</div>
+      </div>
+    </div>
+    <div class="principle-card">
+      <div class="principle-num">03</div>
+      <div>
+        <div class="principle-title">Audit logs append-only e inmutables</div>
+        <div class="principle-desc">Todas las acciones del sistema se registran en audit_logs que ningún usuario puede modificar ni eliminar retroactivamente. El historial es completo, permanente y confiable para cualquier auditor.</div>
+      </div>
+    </div>
+    <div class="principle-card">
+      <div class="principle-num">04</div>
+      <div>
+        <div class="principle-title">Trazabilidad completa de cada hallazgo</div>
+        <div class="principle-desc">Cada detección lleva un registro completo: timestamp exacto, usuario que lo revisó, acción tomada y contexto técnico. La historia queda disponible para auditorías regulatorias sin trabajo adicional.</div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<hr class="divider">
+
+<!-- COMPLIANCE -->
+<section id="cumplimiento">
+  <div class="sec-tag">Normativa bancaria</div>
+  <h2>Hecho para el mundo<br><em>regulado</em>.</h2>
+  <p class="sec-sub">La industria bancaria opera bajo normas estrictas. BankGuard entiende ese contexto y te ayuda a demostrar cumplimiento sin trabajo adicional.</p>
+  <div class="comp-grid">
+    <div class="comp-card">
+      <div class="comp-icon" style="background:rgba(255,61,110,0.1)">💳</div>
+      <div>
+        <div class="comp-title">PCI-DSS</div>
+        <div class="comp-desc">BankGuard detecta datos en alcance PCI-DSS antes de que lleguen a producción. Menos superficie de exposición, menos riesgo de incumplimiento con los estándares de la industria de tarjetas de pago.</div>
+      </div>
+    </div>
+    <div class="comp-card">
+      <div class="comp-icon" style="background:rgba(0,255,210,0.07)">🏛️</div>
+      <div>
+        <div class="comp-title">Superintendencia Financiera (SFC)</div>
+        <div class="comp-desc">Los registros de auditoría append-only facilitan demostrar controles de seguridad ante la SFC, revisiones SARLAFT y cualquier inspección regulatoria. El historial habla por sí solo.</div>
+      </div>
+    </div>
+    <div class="comp-card">
+      <div class="comp-icon" style="background:rgba(167,139,250,0.1)">🛡️</div>
+      <div>
+        <div class="comp-title">Habeas Data / LGPD</div>
+        <div class="comp-desc">Minimización de datos desde el origen. BankGuard nunca almacena el dato real, solo fragmentos enmascarados — alineado con los principios de las leyes de protección de datos personales de la región.</div>
+      </div>
+    </div>
+    <div class="comp-card">
+      <div class="comp-icon" style="background:rgba(255,201,71,0.08)">📋</div>
+      <div>
+        <div class="comp-title">ISO 27001 / SOC 2</div>
+        <div class="comp-desc">Los controles de detección automática y trazabilidad se mapean directamente a los requerimientos de gestión de activos de información, control de acceso y gestión de incidentes de seguridad.</div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- TECH STACK -->
+<div class="stack-band">
+  <div class="stack-inner">
+    <div class="stack-label">Stack tecnológico</div>
+    <div class="stack-icons">
+      <div class="stack-pill"><span class="sp-dot" style="background:#00c9a7"></span>MCP Server</div>
+      <div class="stack-pill"><span class="sp-dot" style="background:#009638"></span>FastAPI</div>
+      <div class="stack-pill"><span class="sp-dot" style="background:#61dafb"></span>React</div>
+      <div class="stack-pill"><span class="sp-dot" style="background:#3178c6"></span>TypeScript</div>
+      <div class="stack-pill"><span class="sp-dot" style="background:#38bdf8"></span>Tailwind CSS</div>
+      <div class="stack-pill"><span class="sp-dot" style="background:#2496ed"></span>Docker</div>
+      <div class="stack-pill"><span class="sp-dot" style="background:#b36b00"></span>Keycloak</div>
+      <div class="stack-pill"><span class="sp-dot" style="background:#a78bfa"></span>SQLAlchemy</div>
+    </div>
+  </div>
+</div>
+
+<!-- CTA -->
+<div class="cta-outer">
+  <div class="cta-card">
+    <div class="cta-glow-l"></div>
+    <div class="cta-glow-r"></div>
+    <div style="margin-bottom:2rem">
+      <svg width="64" height="72" viewBox="0 0 64 72" fill="none">
+        <path d="M32 4L6 15V34c0 18.2 11.2 35.3 26 39.8C46.8 69.3 58 52.2 58 34V15L32 4z" fill="rgba(0,255,210,0.08)" stroke="rgba(0,255,210,0.3)" stroke-width="1.5"/>
+        <circle cx="32" cy="34" r="12" fill="rgba(0,255,210,0.1)" stroke="rgba(0,255,210,0.22)" stroke-width="1"/>
+        <path d="M26 34l4.5 5 9-9" stroke="var(--cyan)" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
+      </svg>
+    </div>
+    <div class="cta-pill"><span class="pill-dot"></span>Sin instalación compleja · Resultados en el primer día</div>
+    <h2>¿Qué datos sensibles están<br><em>expuestos</em> en tu banco hoy?</h2>
+    <p>Una demostración de 20 minutos sobre un repositorio real es suficiente para que lo veas con tus propios ojos.</p>
+    <div class="cta-btns">
+      <a href="https://github.com/BurbanoValentina/HerramientaSeguridadBancaria.git" target="_blank" rel="noopener" style="text-decoration:none">
+        <button class="btn-primary" style="font-size:1rem;padding:0.9rem 2.2rem">Agendar demo gratuita →</button>
+      </a>
+      <a href="https://www.linkedin.com/posts/valentina-burbano-salazar-2473a2327_english-version-our-experience-in-the-share-7457984696556220416-8Zst?utm_source=share&utm_medium=member_desktop&rcm=ACoAAFJ2DNcBtAqXfc5bvuJ-KRoPd8UWayVfnM0" target="_blank" rel="noopener" style="text-decoration:none">
+        <button class="btn-ghost" style="font-size:1rem">Contactar al equipo</button>
+      </a>
+      <a href="https://drive.google.com/drive/folders/1c7-lr2wiX8ywguyWyv2ySawEofYrs3cZ?usp=sharing" target="_blank" rel="noopener" style="text-decoration:none">
+        <button class="btn-ghost" style="font-size:1rem;display:flex;align-items:center;gap:8px;border-color:rgba(255,201,71,0.35);color:var(--gold)">
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none"><circle cx="12" cy="12" r="10" stroke="currentColor" stroke-width="1.5"/><path d="M10 8.5l6 3.5-6 3.5V8.5z" fill="currentColor"/></svg>
+          Video · Landing · Diapositivas
+        </button>
+      </a>
+    </div>
+  </div>
+</div>
+
+<!-- FOOTER -->
+<footer>
+  <div class="footer-logo">
+    <div class="logo-icon" style="width:28px;height:28px;border-radius:8px">
+      <svg width="15" height="17" viewBox="0 0 20 22" fill="none">
+        <path d="M10 1L2 4.5V10c0 5.25 3.4 10.15 8 11.6C14.6 20.15 18 15.25 18 10V4.5L10 1z" fill="#070c10" fill-opacity="0.9"/>
+        <path d="M7 11l2.5 2.5L13 8" stroke="#070c10" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/>
+      </svg>
+    </div>
+    BankGuard · Plataforma de detección de datos sensibles en código
+  </div>
+  <span style="font-style:italic;color:var(--dim)">Código más seguro. Cursor más confiable.</span>
+</footer>
+
+</body>
+</html>
